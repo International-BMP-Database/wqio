@@ -46,7 +46,15 @@ def _ros_sort(
     """
 
     # separate uncensored data from censored data
-    max_uncensored = df.loc[~df[censorship], result].max()
+    uncensored = df.loc[~df[censorship], result]
+    if uncensored.empty:
+        return (
+            df[[result, censorship]]
+            .sort_values(by=[censorship, result], ascending=[False, True])
+            .reset_index(drop=True)
+            .assign(**{censorship: lambda d: d[censorship].astype(bool)})
+        )
+    max_uncensored = uncensored.max()
     if (df.loc[df[censorship], result] > max_uncensored).any():
         msg = "Dropping censored results greater than the max uncensored result."
         utils.log_or_warn(
@@ -361,11 +369,13 @@ def plotting_positions(
 
     """
 
+    if df.empty:
+        return pandas.Series(dtype="float64", index=df.index)
+
     plot_pos = df.apply(lambda r: _ros_plot_pos(r, censorship, cohn), axis=1)
 
     # correctly sort the plotting positions of the ND data:
-    ND_plotpos = plot_pos[df[censorship]]
-    ND_plotpos.values.sort()
+    ND_plotpos = numpy.sort(plot_pos[df[censorship]].to_numpy())
     plot_pos.loc[df[censorship]] = ND_plotpos
 
     return plot_pos
@@ -474,6 +484,11 @@ def _do_ros(
 
     """
 
+    if df.empty:
+        raise ValueError("Cannot perform ROS on an empty dataset.")
+    if (~df[censorship].astype(bool)).sum() == 0:
+        raise ValueError("Cannot perform ROS on a dataset with no uncensored observations.")
+
     # compute the Cohn numbers
     cohn = cohn_numbers(df, result=result, censorship=censorship)
     with warnings.catch_warnings():
@@ -489,7 +504,7 @@ def _do_ros(
             .pipe(_ros_estimate, result, censorship, transform_in, transform_out)
         )
 
-    if floor:
+    if floor is not None:
         modeled = modeled.assign(final=modeled["final"].where(lambda x: x >= floor, floor))
 
     return modeled
@@ -527,6 +542,13 @@ def is_valid_to_ros(
 ) -> bool | dict[str, bool]:
     # basic counts/metrics of the dataset
     N_observations = df.shape[0]
+    if N_observations == 0:
+        if as_obj:
+            return {
+                "enough_uncensored": False,
+                "not_too_many_censored": False,
+            }
+        return False
     N_censored = df[censorship].astype(int).sum()
     N_uncensored = N_observations - N_censored
     fraction_censored = N_censored / N_observations

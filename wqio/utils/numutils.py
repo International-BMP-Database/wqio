@@ -284,7 +284,7 @@ def _anderson_darling_p_vals(ad_results: tuple[float, Any, Any], n_points: int) 
     AD, crit, sig = ad_results
     AD_star = AD * (1 + 0.75 / n_points + 2.25 / n_points**2)
     if AD_star >= 0.6:
-        p = numpy.exp(1.2397 - (5.709 * AD_star) + (0.0186 * AD_star**2))
+        p = numpy.exp(1.2937 - (5.709 * AD_star) + (0.0186 * AD_star**2))
     elif 0.34 <= AD_star < 0.6:
         p = numpy.exp(0.9177 - (4.279 * AD_star) - (1.38 * AD_star**2))
     elif 0.2 < AD_star < 0.34:
@@ -987,8 +987,12 @@ def rank_stats(
     )
 
 
-def _dunn_result(rs: pandas.DataFrame, group_prefix: str) -> pandas.DataFrame:
-    threshold = stats.norm.isf(0.001667 / 2)
+def _dunn_result(
+    rs: pandas.DataFrame, group_prefix: str, alpha: float = 0.05
+) -> pandas.DataFrame:
+    n_groups = rs.shape[0]
+    n_pairs = n_groups * (n_groups - 1) // 2
+    threshold = stats.norm.isf(alpha / (2 * n_pairs)) if n_pairs > 0 else numpy.inf
     N = rs["count"].sum()
     results = (
         rs.join(rs, how="cross", lsuffix="_1", rsuffix="_2")

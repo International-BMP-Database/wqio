@@ -104,7 +104,7 @@ class TheilSenFit:
     @property
     def x_fit(self) -> NDArray[numpy.float64]:
         xmin = self.influent_data.min()
-        xmax = self.effluent_data.max()
+        xmax = self.influent_data.max()
         if self.log_infl:
             return numpy.logspace(numpy.log10(xmin), numpy.log10(xmax))
         else:
@@ -158,5 +158,10 @@ def all_theil(infl: _Data, effl: _Data, **theil_opts: Any) -> tuple[list[TheilSe
         TheilSenFit(infl, effl, log_infl=True, log_effl=False, **theil_opts),
         TheilSenFit(infl, effl, log_infl=True, log_effl=True, **theil_opts),
     ]
-    best_tsf = min(all_tsf, key=lambda tr: tr.MAD)
+    # Compare candidates in original concentration units; TheilSenFit.MAD is
+    # back-transformed as a multiplicative ratio (>= 1) when log_effl=True.
+    best_tsf = min(
+        all_tsf,
+        key=lambda tr: numpy.median(numpy.abs(tr.effluent_data - tr.med_estimate)),
+    )
     return all_tsf, best_tsf
