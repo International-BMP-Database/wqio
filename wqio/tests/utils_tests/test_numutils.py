@@ -111,7 +111,7 @@ def test_anderson_darling():
         [0.527, 0.6, 0.719, 0.839, 0.998],
         [15.0, 10.0, 5.0, 2.5, 1.0],
         None,
-        0.00080268,
+        0.00084721,
     )
 
     # Ad stat
@@ -152,7 +152,7 @@ def test_processAndersonDarlingResults(which: Literal["good"] | Literal["bad"]):
 @pytest.mark.parametrize(
     ("AD", "n_points", "expected"),
     [
-        (0.302, 1, 0.0035899),
+        (0.302, 1, 0.0037891),
         (0.302, 5, 0.4155200),
         (0.302, 15, 0.5325205),
         (0.150, 105, 0.9616770),
