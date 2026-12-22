@@ -104,7 +104,7 @@ class TheilSenFit:
     @property
     def x_fit(self) -> NDArray[numpy.float64]:
         xmin = self.influent_data.min()
-        xmax = self.effluent_data.max()
+        xmax = self.influent_data.max()
         if self.log_infl:
             return numpy.logspace(numpy.log10(xmin), numpy.log10(xmax))
         else:
