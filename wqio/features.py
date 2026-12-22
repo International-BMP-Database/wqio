@@ -1117,9 +1117,8 @@ class Dataset:
     def theilSlopes(self, log_infl: bool = False, log_effl: bool = False) -> dict[str, Any] | None:
         output = None
         # influent data
-        infl = self.paired_data.inflow.res.values
-        if log_infl:
-            infl = numpy.log(infl)
+        raw_infl = self.paired_data.inflow.res.values
+        infl = numpy.log(raw_infl) if log_infl else raw_infl
 
         # effluent data
         effl = self.paired_data.outflow.res.values
@@ -1147,16 +1146,29 @@ class Dataset:
                     "is_inverted": inverted,
                 }
             else:
+                slope_lo, slope_hi = theilstats[2], theilstats[3]
+                if numpy.isnan(slope_lo) or numpy.isnan(slope_hi):
+                    inv_lo, inv_hi = numpy.nan, numpy.nan
+                elif slope_lo * slope_hi < 0:
+                    inv_lo, inv_hi = -numpy.inf, numpy.inf
+                elif slope_lo == 0 and slope_hi == 0:
+                    inv_lo, inv_hi = numpy.nan, numpy.nan
+                elif slope_lo == 0:
+                    inv_lo, inv_hi = 1 / slope_hi, numpy.inf
+                elif slope_hi == 0:
+                    inv_lo, inv_hi = -numpy.inf, 1 / slope_lo
+                else:
+                    inv_lo, inv_hi = 1 / slope_hi, 1 / slope_lo
                 output = {
                     "medslope": 1 / theilstats[0],
                     "intercept": -1 * theilstats[1] / theilstats[0],
-                    "loslope": 1 / theilstats[2],
-                    "hislope": 1 / theilstats[3],
+                    "loslope": inv_lo,
+                    "hislope": inv_hi,
                     "is_inverted": inverted,
                 }
 
             output["estimated_effluent"] = _estimate_from_fit(
-                infl,
+                raw_infl,
                 output["medslope"],
                 output["intercept"],
                 xlog=log_infl,

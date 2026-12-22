@@ -1,3 +1,4 @@
+import numpy
 import numpy.testing as nptest
 import pandas
 import pytest
@@ -388,3 +389,52 @@ def test__repr__normal(dataset):
 def test_repr__None(dataset):
     dataset.definition = None
     dataset.__repr__
+
+
+@pytest.mark.parametrize("log_effl", [False, True])
+def test_theilSlopes_log_infl_not_double_logged(dataset, log_effl):
+    result = dataset.theilSlopes(log_infl=True, log_effl=log_effl)
+    assert result is not None
+    raw_infl = dataset.paired_data.inflow.res.values
+    if log_effl:
+        expected = numpy.exp(result["intercept"]) * (raw_infl ** result["medslope"])
+    else:
+        expected = result["medslope"] * numpy.log(raw_infl) + result["intercept"]
+    nptest.assert_allclose(result["estimated_effluent"], expected)
+
+
+@pytest.mark.parametrize(
+    ("slope_lo", "slope_hi", "exp_lo", "exp_hi"),
+    [
+        (0.5, 2.0, 0.5, 2.0),
+        (-2.0, -0.5, -2.0, -0.5),
+        (-1.0, 1.0, -numpy.inf, numpy.inf),
+        (0.0, 2.0, 0.5, numpy.inf),
+        (-2.0, 0.0, -numpy.inf, -0.5),
+        (0.0, 0.0, numpy.nan, numpy.nan),
+        (numpy.nan, 1.0, numpy.nan, numpy.nan),
+    ],
+)
+def test_theilSlopes_inverted_ci_bounds(monkeypatch, slope_lo, slope_hi, exp_lo, exp_hi):
+    in_data = helpers.getTestROSData()
+    out_data = helpers.getTestROSData()
+    in_data["res"] = numpy.arange(1.0, len(in_data) + 1.0)
+    out_data["res"] = numpy.where(numpy.arange(len(out_data)) % 2 == 0, 5.0, 10.0)
+    influent = Location(in_data, station_type="inflow", rescol="res", qualcol="qual", useros=False)
+    effluent = Location(
+        out_data, station_type="outflow", rescol="res", qualcol="qual", useros=False
+    )
+    ds = Dataset(influent, effluent)
+    monkeypatch.setattr(
+        "scipy.stats.mstats.theilslopes",
+        lambda y, x: (1.0, 0.0, slope_lo, slope_hi),
+    )
+    result = ds.theilSlopes()
+    assert result is not None
+    assert result["is_inverted"]
+    if numpy.isnan(exp_lo):
+        assert numpy.isnan(result["loslope"])
+        assert numpy.isnan(result["hislope"])
+    else:
+        assert result["loslope"] == exp_lo
+        assert result["hislope"] == exp_hi
