@@ -1492,3 +1492,53 @@ def test_cohn_from_literature(case):
     cols = ["nuncen_above", "nobs_below", "ncen_equal", "prob_exceedance"]
     result = ros.cohn_numbers(case.df, case.rescol, case.cencol)
     pdtest.assert_frame_equal(result[cols].round(5), case.cohn[cols].round(5), atol=1e-4)
+
+
+def test__do_ros_zero_floor_clamps_negative_values():
+    df = pandas.DataFrame(
+        {
+            "conc": [0.1, 0.2, 0.5, 1.0, 2.0, 10.0, 20.0],
+            "censored": [True, True, True, False, False, False, False],
+        }
+    )
+    modeled = ros._do_ros(
+        df,
+        "conc",
+        "censored",
+        transform_in=lambda x: x,
+        transform_out=lambda x: x,
+        floor=0.0,
+    )
+    assert modeled["final"].min() >= 0.0
+
+
+def test_is_valid_to_ros_empty():
+    empty = pandas.DataFrame(
+        {"conc": pandas.Series(dtype=float), "censored": pandas.Series(dtype=bool)}
+    )
+    assert ros.is_valid_to_ros(empty, "censored") is False
+    assert ros.is_valid_to_ros(empty, "censored", as_obj=True) == {
+        "enough_uncensored": False,
+        "not_too_many_censored": False,
+    }
+
+
+def test_ros_empty_and_all_censored_guards():
+    empty = pandas.DataFrame(
+        {"conc": pandas.Series(dtype=float), "censored": pandas.Series(dtype=bool)}
+    )
+    all_cen = pandas.DataFrame({"conc": [1.0, 2.0, 3.0], "censored": [True, True, True]})
+
+    assert ros._ros_sort(empty, "conc", "censored").empty
+    assert ros.plotting_positions(
+        empty, "censored", ros.cohn_numbers(empty, "conc", "censored")
+    ).empty
+    sorted_all_cen = ros._ros_sort(all_cen, "conc", "censored")
+    assert sorted_all_cen.columns.tolist() == ["censored", "conc"]
+    assert sorted_all_cen["censored"].dtype == bool
+    assert len(sorted_all_cen) == 3
+
+    with pytest.raises(ValueError, match="empty"):
+        ros._do_ros(empty, "conc", "censored", numpy.log, numpy.exp)
+    with pytest.raises(ValueError, match="no uncensored"):
+        ros._do_ros(all_cen, "conc", "censored", numpy.log, numpy.exp)
