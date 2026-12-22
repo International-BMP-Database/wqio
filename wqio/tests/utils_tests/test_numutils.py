@@ -921,3 +921,24 @@ def test_dunn_scores():
         data=[-1, 1, -1, -3, 3, 1], index=["Loc_0", "Loc_1", "Loc_2", "Loc_3", "Loc_4", "Loc_5"]
     )
     pandas.testing.assert_series_equal(dunnres.scores, expected, check_names=False)
+
+
+def test__dunn_result_bonferroni_scales_with_group_count():
+    # Three groups (3 pairwise comparisons): two-sided alpha=0.05 threshold is
+    # norm.isf(0.05 / 6) ~= 2.39398, rather than the old hardcoded k=6 value (~3.14392).
+    rs = pandas.DataFrame(
+        [
+            {"location": "A", "count": 5, "sum": 20.0, "mean": 4.0},
+            {"location": "B", "count": 5, "sum": 40.0, "mean": 8.0},
+            {"location": "C", "count": 5, "sum": 60.0, "mean": 12.0},
+        ]
+    )
+    res = numutils._dunn_result(rs, "location")
+    a_vs_c = res.loc[(res["location_1"] == "A") & (res["location_2"] == "C")].iloc[0]
+    assert 2.4 < abs(a_vs_c["dunn_z"]) < 3.1
+    assert a_vs_c["score"] == -1
+
+    # Single group (0 pairs) should not divide by zero.
+    single = rs.iloc[[0]]
+    res_single = numutils._dunn_result(single, "location")
+    assert res_single["score"].tolist() == [0]

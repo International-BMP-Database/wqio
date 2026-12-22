@@ -987,8 +987,10 @@ def rank_stats(
     )
 
 
-def _dunn_result(rs: pandas.DataFrame, group_prefix: str) -> pandas.DataFrame:
-    threshold = stats.norm.isf(0.001667 / 2)
+def _dunn_result(rs: pandas.DataFrame, group_prefix: str, alpha: float = 0.05) -> pandas.DataFrame:
+    n_groups = rs.shape[0]
+    n_pairs = n_groups * (n_groups - 1) // 2
+    threshold = stats.norm.isf(alpha / (2 * n_pairs)) if n_pairs > 0 else numpy.inf
     N = rs["count"].sum()
     results = (
         rs.join(rs, how="cross", lsuffix="_1", rsuffix="_2")
