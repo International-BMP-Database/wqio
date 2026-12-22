@@ -126,6 +126,7 @@ def BCA(
             warning=UserWarning if warn else None,
             logger=_logger.debug if log else None,
         )
+        CI = percentile(data, statfxn, niter, alpha=alpha)
 
     # z-stats on the % of `NumBelow` and the confidence limits
     else:
