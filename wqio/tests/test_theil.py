@@ -290,3 +290,14 @@ def test_all_theil(xy):
     assert all([isinstance(x, theil.TheilSenFit) for x in all_tsf])
     assert isinstance(best_tsf, theil.TheilSenFit)
     assert (best_tsf.log_infl, best_tsf.log_effl) == (True, False)
+
+
+def test_all_theil_selection_is_scale_invariant(xy):
+    x, y = xy
+    _, best_base = theil.all_theil(x, y)
+    _, best_scaled = theil.all_theil(x, y * 100.0)
+    assert (best_base.log_infl, best_base.log_effl) == (True, False)
+    assert (best_scaled.log_infl, best_scaled.log_effl) == (
+        best_base.log_infl,
+        best_base.log_effl,
+    )
