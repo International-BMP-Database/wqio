@@ -615,9 +615,6 @@ class Location:
         if rotateticklabels:
             viz.rotate_tick_labels(ax, 45, "x", ha="right")
 
-        if bestfit:
-            utils.fit_line()  # ty: ignore[missing-argument]
-
         return fig
 
     def statplot(
