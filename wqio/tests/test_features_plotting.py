@@ -209,6 +209,14 @@ def test_loc_probplot_plotopts2(inflow_loc_green):
     return fig13
 
 
+def test_loc_probplot_bestfit_smoke(inflow_loc_blue):
+    fig = inflow_loc_blue.probplot(bestfit=True)
+    assert fig is not None
+    assert len(fig.axes) == 1
+    assert len(fig.axes[0].lines) >= 2
+    pyplot.close(fig)
+
+
 @pytest.mark.mpl_image_compare(baseline_dir=BASELINE_IMAGES, tolerance=TOLERANCE)
 def test_loc_statplot_custom_position(inflow_loc_blue):
     fig1 = inflow_loc_blue.statplot(pos=1.25)
