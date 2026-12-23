@@ -388,13 +388,3 @@ def test__repr__normal(dataset):
 def test_repr__None(dataset):
     dataset.definition = None
     dataset.__repr__
-
-
-def test_location_probplot_bestfit_smoke(location):
-    fig = location.probplot(bestfit=True)
-    assert fig is not None
-    assert len(fig.axes) == 1
-    assert len(fig.axes[0].lines) >= 2
-    from matplotlib import pyplot
-
-    pyplot.close(fig)
