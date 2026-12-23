@@ -924,8 +924,13 @@ def test_dunn_scores():
 
 
 def test__dunn_result_bonferroni_scales_with_group_count():
-    # Three groups (3 pairwise comparisons): two-sided alpha=0.05 threshold is
-    # norm.isf(0.05 / 6) ~= 2.39398, rather than the old hardcoded k=6 value (~3.14392).
+    # With k = 3 groups (m = 3 pairs) and alpha = 0.05, the two-sided Bonferroni
+    # threshold is norm.isf(0.05 / (2 * 3)) ~= 2.394, strictly below the previous
+    # hardcoded k = 6 threshold norm.isf(0.001667 / 2) ~= 3.144.
+    # For this synthetic input, |dunn_z(A, C)| falls between those two thresholds,
+    # so it is significant only when the threshold scales with the group count.
+    k3_threshold = stats.norm.isf(0.05 / (2 * 3))
+    old_k6_threshold = stats.norm.isf(0.001667 / 2)
     rs = pandas.DataFrame(
         [
             {"location": "A", "count": 5, "sum": 20.0, "mean": 4.0},
@@ -935,7 +940,7 @@ def test__dunn_result_bonferroni_scales_with_group_count():
     )
     res = numutils._dunn_result(rs, "location")
     a_vs_c = res.loc[(res["location_1"] == "A") & (res["location_2"] == "C")].iloc[0]
-    assert 2.4 < abs(a_vs_c["dunn_z"]) < 3.1
+    assert k3_threshold < abs(a_vs_c["dunn_z"]) < old_k6_threshold
     assert a_vs_c["score"] == -1
 
     # Single group (0 pairs) should not divide by zero.
