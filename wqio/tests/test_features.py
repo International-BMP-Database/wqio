@@ -392,15 +392,28 @@ def test_repr__None(dataset):
 
 
 @pytest.mark.parametrize("log_effl", [False, True])
-def test_theilSlopes_log_infl_not_double_logged(dataset, log_effl):
-    result = dataset.theilSlopes(log_infl=True, log_effl=log_effl)
+def test_theilSlopes_log_infl_not_double_logged(log_effl):
+    # Analytic non-collinear dataset in t = ln(inflow) = [0, 1, 2, 3, 4],
+    # y_lin = [2, 3, 6, 7, 10]: pairwise slopes in (t, y_lin) are
+    # [1, 2, 5/3, 2, 3, 2, 7/3, 1, 2, 3] (median = 2.0), and intercepts
+    # y_lin - 2*t are [2, 1, 2, 1, 2] (median = 2.0), so the exact fitted
+    # line is 2*t + 2 giving [2, 4, 6, 8, 10] (or exp thereof when log_effl).
+    # Double-logging inflow turns t=0 (inflow=1) into ln(0) = -inf.
+    t = numpy.array([0.0, 1.0, 2.0, 3.0, 4.0])
+    y_lin = numpy.array([2.0, 3.0, 6.0, 7.0, 10.0])
+    expected_lin = numpy.array([2.0, 4.0, 6.0, 8.0, 10.0])
+    in_df = pandas.DataFrame({"res": numpy.exp(t), "qual": "="})
+    out_df = pandas.DataFrame({"res": numpy.exp(y_lin) if log_effl else y_lin, "qual": "="})
+    ds = Dataset(
+        Location(in_df, station_type="inflow", rescol="res", qualcol="qual", useros=False),
+        Location(out_df, station_type="outflow", rescol="res", qualcol="qual", useros=False),
+    )
+    result = ds.theilSlopes(log_infl=True, log_effl=log_effl)
     assert result is not None
-    raw_infl = dataset.paired_data.inflow.res.values
-    if log_effl:
-        expected = numpy.exp(result["intercept"]) * (raw_infl ** result["medslope"])
-    else:
-        expected = result["medslope"] * numpy.log(raw_infl) + result["intercept"]
-    nptest.assert_allclose(result["estimated_effluent"], expected)
+    expected_eff = numpy.exp(expected_lin) if log_effl else expected_lin
+    nptest.assert_allclose(result["medslope"], 2.0)
+    nptest.assert_allclose(result["intercept"], 2.0)
+    nptest.assert_allclose(result["estimated_effluent"], expected_eff)
 
 
 @pytest.mark.parametrize(
