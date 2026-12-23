@@ -143,3 +143,20 @@ def test_fit(uselog):
     nptest.assert_array_almost_equal(bsfit.upper, expected[uselog]["upper"], decimal=3)
     assert bsfit.xlog == uselog
     assert bsfit.ylog == uselog
+
+
+def test_BCA_all_below_primary_result_falls_back_to_percentile(testdata, monkeypatch):
+    fixed_idx = bootstrap._make_boot_index(testdata.shape[0], 200)
+    monkeypatch.setattr(bootstrap, "_make_boot_index", lambda n, niter: fixed_idx)
+
+    def fake_stat(arr, axis=None):
+        arr = numpy.asarray(arr)
+        if axis is None:
+            return 1e9
+        return numpy.mean(arr, axis=axis)
+
+    expected = bootstrap.percentile(testdata, fake_stat, niter=200, alpha=0.10)
+    with pytest.warns(UserWarning, match="All results below primary_result"):
+        actual = bootstrap.BCA(testdata, fake_stat, niter=200, alpha=0.10, warn=True)
+
+    nptest.assert_array_equal(actual, expected)
