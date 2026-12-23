@@ -284,7 +284,7 @@ def _anderson_darling_p_vals(ad_results: tuple[float, Any, Any], n_points: int) 
     AD, crit, sig = ad_results
     AD_star = AD * (1 + 0.75 / n_points + 2.25 / n_points**2)
     if AD_star >= 0.6:
-        p = numpy.exp(1.2397 - (5.709 * AD_star) + (0.0186 * AD_star**2))
+        p = numpy.exp(1.2937 - (5.709 * AD_star) + (0.0186 * AD_star**2))
     elif 0.34 <= AD_star < 0.6:
         p = numpy.exp(0.9177 - (4.279 * AD_star) - (1.38 * AD_star**2))
     elif 0.2 < AD_star < 0.34:
